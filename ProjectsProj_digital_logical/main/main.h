@@ -59,6 +59,10 @@ public:		// User declarations
 	void __fastcall TFo_main::CheckBoxClick(TObject *Sender);
 };
 //---------------------------------------------------------------------------
+// Replace characters not allowed in Windows file names (\ / : * ? " < > |),
+// spaces and control characters with '_'. Empty or blank input returns "0".
+String SanitizeString(const String &input);
+//---------------------------------------------------------------------------
 extern PACKAGE TFo_main *Fo_main;
 //---------------------------------------------------------------------------
 #endif

@@ -61,6 +61,25 @@ static double GetCPUUsage()
 }
 
 // ---------------------------------------------------------------------------
+// 通用字串消毒函式（取自 test logical offset）：
+// Windows 檔名禁用字元 \ / : * ? " < > |、空白、Tab、換行與不可見字元 (< 32) 一律換成 '_'
+// 空字串或只有空白時回傳預設值 "0"
+String SanitizeString(const String &input)
+{
+	String output = input.Trim();
+	if (output.IsEmpty())
+		return L"0";
+
+	const String illegalChars = L"\\/:*?\"<>| \t\r\n";
+	for (int i = 1; i <= output.Length(); i++) // UnicodeString 索引從 1 開始
+	{
+		if (illegalChars.Pos(output[i]) > 0 || output[i] < 32)
+			output[i] = L'_';
+	}
+	return output;
+}
+
+// ---------------------------------------------------------------------------
 __fastcall TFo_main::TFo_main(TComponent* Owner) : TForm(Owner)
 {
 	bmp_origin = new TBitmap;
