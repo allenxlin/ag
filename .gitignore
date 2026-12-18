@@ -1,0 +1,30 @@
+# 白名單：目前只納管 digital_logical 與 library，其他專案整併時再加入
+/*
+!/.gitignore
+!/library/
+!/ProjectsProj_digital_logical/
+
+# C++Builder IDE 暫存與個人設定
+__history/
+__recovery/
+*.local
+*.stat
+*.identcache
+*.dsk
+*.bak
+
+# 編譯產物
+Win32/
+Win64/
+Intermediate output/
+*.obj
+*.pch
+*.#*
+*.tds
+*.map
+*.ilc
+*.ild
+*.ilf
+*.ils
+*.pdi
+*.exe

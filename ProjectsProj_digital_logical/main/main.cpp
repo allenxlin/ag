@@ -1,0 +1,379 @@
+﻿// ---------------------------------------------------------------------------
+
+#include <vcl.h>
+#pragma hdrstop
+#include <cstdlib>
+#include "main.h"
+// ---------------------------------------------------------------------------
+#pragma package(smart_init)
+#pragma resource "*.dfm"
+TFo_main *Fo_main;
+
+// ---------------------------------------------------------------------------
+void Language_switch(int select_index)
+{
+	switch (select_index)
+	{
+	case 0:
+		Fo_main->str_component_context = L"項目 ";
+		break;
+	case 1:
+		Fo_main->str_component_context = L"item ";
+		break;
+	case 2:
+		Fo_main->str_component_context = L"项目 ";
+		break;
+	default: ;
+	}
+}
+
+// ---------------------------------------------------------------------------
+__fastcall TFo_main::TFo_main(TComponent* Owner) : TForm(Owner)
+{
+	bmp_origin = new TBitmap;
+	// 以 exe 所在資料夾為基準（exe\ 與 image\ 同層），不受工作目錄影響
+	String exeDir = ExtractFilePath(Application->ExeName);
+	strBmpFileName = ExpandFileName(exeDir + L"..\\image\\bmp\\NG_2.jpg");
+	if (!FileExists(strBmpFileName))
+	{
+		strBmpFileName = exeDir + L"refresh.bmp";
+	}
+	if (FileExists(strBmpFileName))
+		LoadImageToImage(ImgCanvas, strBmpFileName);
+	else
+		ShowMessage(L"找不到圖片：" + strBmpFileName);
+	FpBoxPanel->Width = SbSelectBlockes->ClientWidth - 5;
+}
+
+// ---------------------------------------------------------------------------
+void TFo_main::LoadImageToImage(TImage *image, const String &filename)
+{
+	TPicture *picture = new TPicture();
+	try
+	{
+		picture->LoadFromFile(filename);
+		if (!picture->Graphic->Empty)
+		{
+			// 設定圖片的渲染大小
+			image->Proportional = true;
+			// 禁止拉伸，保持原始比例
+			image->Stretch = false;
+			// 設定畫布圖片的大小
+			image->Width = 240;
+			image->Height = 240;
+			image->Picture = picture;
+		}
+		else
+		{
+			ShowMessage("Failed to load image.");
+		}
+	}
+	__finally
+	{
+		delete picture;
+	}
+}
+
+// 變更為切換顯示
+void __fastcall TFo_main::SpExchangeClick(TObject *Sender)
+{
+	// 1. 準備 TBitmap
+	TBitmap *bmp = new TBitmap();
+	bmp->Assign(ImgCanvas->Picture->Graphic);
+	bmp->PixelFormat = pf24bit;
+
+	// 2. 建立 src 並分配「獨立」記憶體
+	IplImage* src = cvCreateImage(cvSize(bmp->Width, bmp->Height), IPL_DEPTH_8U, 3);
+
+	// 3. 將 Bitmap 資料「安全複製」到 src
+	for (int y = 0; y < bmp->Height; y++)
+	{
+		// 這裡我們一行一行複製，避免 widthStep 不一致的問題
+		memcpy(src->imageData + (y * src->widthStep), bmp->ScanLine[y], bmp->Width * 3);
+	}
+
+	// 4. 建立 gray 並分配記憶體
+	IplImage *gray = cvCreateImage(cvSize(bmp->Width, bmp->Height), IPL_DEPTH_8U, 1);
+
+	// 5. 執行運算 (現在 src 和 gray 都有獨立且正確的空間了)
+	try
+	{
+		cvCvtColor(src, gray, CV_BGR2GRAY);
+		cvThreshold(gray, gray, 128, 255, CV_THRESH_BINARY);
+	}
+	catch (...)
+	{
+		ShowMessage("OpenCV Processing Error!");
+	}
+
+	// 6. 將結果顯示回 ImgCanvas (或是另一個 TImage)
+	TBitmap *outBmp = new TBitmap();
+	try
+	{
+		outBmp->PixelFormat = pf8bit; // 8位元灰階格式
+		outBmp->Width = gray->width;
+		outBmp->Height = gray->height;
+
+		// 設定灰階調色盤 (Palette)
+		LOGPALETTE *pal = (LOGPALETTE*)new char[sizeof(LOGPALETTE) + (256 * sizeof(PALETTEENTRY))];
+		pal->palVersion = 0x300;
+		pal->palNumEntries = 256;
+		for (int i = 0; i < 256; i++)
+		{
+			pal->palPalEntry[i].peRed = (Byte)i;
+			pal->palPalEntry[i].peGreen = (Byte)i;
+			pal->palPalEntry[i].peBlue = (Byte)i;
+			pal->palPalEntry[i].peFlags = 0;
+		}
+		outBmp->Palette = CreatePalette(pal);
+		delete[]pal;
+
+		// 將 OpenCV 的 gray 資料複製到 outBmp (必須在 Release 之前！)
+		for (int y = 0; y < gray->height; y++)
+		{
+			memcpy(outBmp->ScanLine[y], gray->imageData + (y * gray->widthStep), gray->width);
+		}
+
+		// 將處理好的 Bitmap 丟回給畫面的 TImage
+		ImgCanvas->Picture->Assign(outBmp);
+	}
+	__finally
+	{
+		delete outBmp; // 釋放暫存的 TBitmap 物件
+	}
+
+	// 7. 釋放
+	cvReleaseImage(&src);
+	cvReleaseImage(&gray);
+	delete bmp;
+}
+// ---------------------------------------------------------------------------
+
+void TFo_main::IplImage_To_Bitmap(IplImage * pIplImg, Graphics::TBitmap * BMP, bool Flip)
+{
+	if (Flip == true)
+		cvFlip(pIplImg);
+
+	if ((BMP->Width != pIplImg->width) || (BMP->Width != pIplImg->width) ||
+			(BMP->PixelFormat != pf24bit))
+	{
+		BMP->Width = pIplImg->width;
+		BMP->Height = pIplImg->height;
+		BMP->PixelFormat = pf24bit;
+	}
+
+	memcpy(BMP->ScanLine[pIplImg->height - 1], pIplImg->imageData, pIplImg->imageSize);
+	// 用memcpy把OpenCV的影像複製到TImage去
+	// cvReleaseImage(&pIplImg);
+}
+
+void __fastcall TFo_main::BtnGenClick(TObject *Sender)
+{
+	int number = StrToIntDef(LaeBoxNumber->Text, 10);
+	if (number > 64)
+	{
+		LaeBoxNumber->Text = IntToStr(64);
+		number = 64;
+	}
+	CbList.clear();
+	// 清除既有資料
+	for (int i = FpBoxPanel->ControlCount - 1; i >= 0; i--)
+	{
+		delete FpBoxPanel->Controls[i];
+	}
+	// 建立資料
+	int select_language_index = Co_select->ItemIndex < 0 ? 0 : Co_select->ItemIndex;
+	Language_switch(select_language_index);
+	for (int i = 0; i < number; i++)
+	{
+		TCheckBox *cb = new TCheckBox(this);
+		cb->Parent = FpBoxPanel;
+		cb->Caption = str_component_context + FormatFloat("000", i + 1);
+		// this->Canvas->Font->Assign(cb->Font);
+		// int textW = this->Canvas->TextWidth(cb->Caption);
+		// cb->Width = textW + 30;
+		cb->Width = 80;
+		cb->Margins->Bottom = 5;
+		cb->Margins->Left = 5;
+		cb->AlignWithMargins = true;
+		cb->Tag = i + 1;
+		// Click 事件寫入資料區，確認鍵使用資料區
+		cb->OnClick = CheckBoxClick;
+		// 加入容器中，方便未來存取
+		CbList.push_back(cb);
+	}
+	FpBoxPanel->AutoSize = true; // 讓它根據內容撐開
+	if (FpBoxPanel->Height < SbSelectBlockes->ClientHeight)
+	{
+		FpBoxPanel->AutoSize = false;
+		FpBoxPanel->Height = SbSelectBlockes->ClientHeight;
+	}
+	unsigned int value = (unsigned int)ceil((double)number / 4);
+	OutputDebugString(UIntToStr(value).c_str());
+}
+
+// ---------------------------------------------------------------------------
+void __fastcall TFo_main::SbSelectBlockesMouseWheel(TObject *Sender, TShiftState Shift,
+		int WheelDelta, TPoint &MousePos, bool &Handled)
+{
+	// WheelDelta 正值為向上捲，負值為向下捲
+	// 每次捲動 20 像素 (可依需求調整)
+	SbSelectBlockes->VertScrollBar->Position -= (WheelDelta / 6);
+	Handled = true; // 告訴系統我們已經處理過這個事件了
+}
+// ---------------------------------------------------------------------------
+
+
+
+void __fastcall TFo_main::BtnSendDataClick(TObject *Sender)
+{
+	// 選擇組別後，確認鍵
+	// 轉成 binary
+	int number = StrToIntDef(LaeBoxNumber->Text, 10);
+	char *cResultValue = new char[number + 1];
+	memset(cResultValue, '0', number);
+	cResultValue[number] = '\0';
+	for (std::set<int>::iterator it = selectBlockSet.begin(); it != selectBlockSet.end(); ++it)
+	{
+		String msg = "CheckBox selectBlockSet: " + IntToStr(*it);
+		cResultValue[number - *it] = '1';
+		OutputDebugString(msg.c_str());
+	}
+	LaeBinary->Text = cResultValue;
+	// 十進制轉換
+	unsigned __int64 decimalValue = 0;
+	for (int i = 0; i < number; i++)
+	{
+		decimalValue <<= 1; // 左移 1 位，相當於乘以 2
+		if (cResultValue[i] == '1')
+		{
+			decimalValue += 1; // 如果該位元是 '1'，則加 1
+		}
+	}
+	// 轉回字串顯示
+	LaeDecimal->Text = UIntToStr(decimalValue);
+
+	// 十六進制轉換
+	// 假設 decimalValue 是 255
+	LaeHex->Text = IntToHex((__int64)decimalValue, 2); // 結果會是 "FF"
+
+	delete[]cResultValue;
+
+	Application->ProcessMessages();
+	// BtnGen->Caption = "Build";
+	BtnGen->Enabled = false;
+	BtnGen->Caption = "XDXDXD";
+	delay(1000, true);
+
+	BtnGen->Caption = "Build";
+	BtnGen->Enabled = true;
+	DynamicArray<bool>StatusArray;
+	int i = number / 2 + 1;
+	StatusArray.Length = i;
+	for (int i = 0; i < StatusArray.Length; i++)
+	{
+		if (i == 1)
+		{
+			StatusArray[i] = false;
+		}
+		else
+		{
+			StatusArray[i] = true;
+		}
+		String msg2 = StatusArray[i] ? "true" : "false";
+		String msg1 = "StatusArray[" + IntToStr(i) + "]: ";
+		OutputDebugString((msg1 + msg2).c_str());
+	}
+}
+// ---------------------------------------------------------------------------
+
+void __fastcall TFo_main::CheckBoxClick(TObject *Sender)
+{
+	TCheckBox *cb = (TCheckBox*)Sender;
+	if (cb->Checked)
+	{
+		selectBlockSet.insert(cb->Tag);
+	}
+	else
+	{
+		selectBlockSet.erase(cb->Tag);
+	}
+
+}
+
+//
+void __fastcall TFo_main::BtnRandomClick(TObject *Sender)
+{
+	// 資料檢查
+	if (CbList.empty())
+	{
+		return;
+	}
+	// 目前資料的隨機選取，可新增功能(勾選、設定數值)
+	for (size_t i = 0; i < CbList.size(); i++)
+	{
+		// 隨機數：0 或 1
+		bool randomStatus = (rand() % 2 == 0);
+		CbList[i]->Checked = randomStatus;
+	}
+
+}
+
+// ---------------------------------------------------------------------------
+void TFo_main::delay(DWORD DT, unsigned short FreeType)
+{
+	if (DT == 0)
+		return;
+
+	unsigned __int64 Time_Tick;
+	Time_Tick = GetTickCount64();
+	while ((GetTickCount64() - Time_Tick) < DT)
+	{
+		if ((GetTickCount64() - Time_Tick) <= 0)
+		{
+			Time_Tick = GetTickCount64();
+		}
+		Application->ProcessMessages();
+	}
+}
+
+void __fastcall TFo_main::Co_selectChange(TObject *Sender)
+{
+	int select_language_index = Co_select->ItemIndex < 0 ? 0 : Co_select->ItemIndex;
+	Language_switch(select_language_index);
+	for (size_t i = 0; i < CbList.size(); i++)
+	{
+		if (CbList[i] != NULL)
+		{
+			CbList[i]->Caption = str_component_context + FormatFloat("000", i + 1); ;
+		}
+	}
+}
+// ---------------------------------------------------------------------------
+// TForm 來決定鼠標對象(Target)的滾動距離
+void __fastcall TFo_main::FormMouseWheel(TObject *Sender, TShiftState Shift, int WheelDelta,
+		TPoint &MousePos, bool &Handled)
+{
+	// 1. 將螢幕的滑鼠絕對座標 (MousePos) 轉換為 SbSelectBlockes (TScrollBox) 的相對座標
+	TPoint localPos = SbSelectBlockes->ScreenToClient(MousePos);
+
+	// 2. 檢查滑鼠游標此時是否在 SbSelectBlockes 的顯示區域 (ClientRect) 範圍內
+	if (PtInRect(SbSelectBlockes->ClientRect, localPos))
+	{
+		// 3. 如果在範圍內，我們手動控制滾動條移動
+		// WheelDelta > 0 代表向上滾，< 0 代表向下滾。20 為每次滾動的像素距離（可自行調整）
+		if (WheelDelta > 0)
+		{
+			SbSelectBlockes->VertScrollBar->Position -= 20;
+		}
+		else
+		{
+			SbSelectBlockes->VertScrollBar->Position += 20;
+		}
+
+		// 4. 告訴作業系統：這個滑鼠滾輪事件我已經處理完了 (Handled = true)
+		// 這樣可以防止 Form 自己或是其他元件也跟著被滾動
+		Handled = true;
+	}
+}
+// ---------------------------------------------------------------------------
