@@ -100,6 +100,73 @@ __fastcall TFo_main::TFo_main(TComponent* Owner) : TForm(Owner)
 	GetCPUUsage();
 	Ti_cpu->Interval = 1000;
 	Ti_cpu->Enabled = true;
+
+	// 左側導覽：每個展示功能對應內容區的一個 Panel
+	AddPage(Pn_pageLogic, L"邏輯運算", L"動態產生勾選元件，將勾選結果轉為二進位、十六進位與十進位");
+	AddPage(Pn_pageImage, L"影像處理", L"使用 OpenCV 將圖片轉為灰階並二值化（門檻值 128）");
+	AddPage(Pn_pageDraw, L"繪圖", L"滑鼠繪圖與雙緩衝畫布（整併中）");
+	AddPage(Pn_pageThread, L"多執行緒", L"自訂 Worker Thread 與 UI 同步（整併中）");
+	ShowPage(0);
+}
+
+// ---------------------------------------------------------------------------
+void TFo_main::AddPage(TPanel *panel, const String &title, const String &description)
+{
+	DemoPage page;
+	page.Panel = panel;
+	page.Title = title;
+	page.Description = description;
+	FPages.push_back(page);
+	Lb_nav->Items->Add(title);
+}
+
+// ---------------------------------------------------------------------------
+void TFo_main::ShowPage(int index)
+{
+	if (index < 0 || index >= (int)FPages.size())
+		return;
+
+	for (int i = 0; i < (int)FPages.size(); i++)
+		FPages[i].Panel->Visible = (i == index);
+
+	La_title->Caption = FPages[index].Title;
+	La_desc->Caption = FPages[index].Description;
+	Lb_nav->ItemIndex = index;
+}
+
+// ---------------------------------------------------------------------------
+void __fastcall TFo_main::Lb_navClick(TObject *Sender)
+{
+	ShowPage(Lb_nav->ItemIndex);
+}
+
+// ---------------------------------------------------------------------------
+// 導覽項目：選取中以淺藍底、左側色條標示
+void __fastcall TFo_main::Lb_navDrawItem(TWinControl *Control, int Index, TRect &Rect,
+		TOwnerDrawState State)
+{
+	TCanvas *canvas = Lb_nav->Canvas;
+	bool selected = State.Contains(odSelected);
+
+	canvas->Brush->Color = selected ? (TColor)RGB(229, 239, 250) : Lb_nav->Color;
+	canvas->FillRect(Rect);
+	if (selected)
+	{
+		canvas->Brush->Color = (TColor)RGB(24, 95, 165);
+		canvas->FillRect(TRect(Rect.Left, Rect.Top + 6, Rect.Left + 3, Rect.Bottom - 6));
+	}
+
+	canvas->Brush->Style = bsClear;
+	canvas->Font->Color = selected ? (TColor)RGB(12, 68, 124) : clWindowText;
+	canvas->Font->Style = selected ? (TFontStyles() << fsBold) : TFontStyles();
+	TRect textRect(Rect.Left + 14, Rect.Top, Rect.Right, Rect.Bottom);
+	DrawText(canvas->Handle, Lb_nav->Items->Strings[Index].c_str(), -1, &textRect,
+			DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+	canvas->Brush->Style = bsSolid;
+
+	// 不畫系統的虛線焦點框
+	if (State.Contains(odFocused))
+		canvas->DrawFocusRect(Rect);
 }
 
 // ---------------------------------------------------------------------------

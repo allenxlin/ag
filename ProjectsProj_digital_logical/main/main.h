@@ -34,6 +34,23 @@ __published:	// IDE-managed Components
 	TComboBox *Co_select;
 	TLabel *La_cpu;
 	TTimer *Ti_cpu;
+	TPanel *Pn_nav;
+	TLabel *La_navTitle;
+	TListBox *Lb_nav;
+	TPanel *Pn_status;
+	TLabel *La_language;
+	TPanel *Pn_content;
+	TPanel *Pn_header;
+	TLabel *La_title;
+	TLabel *La_desc;
+	TPanel *Pn_pageLogic;
+	TGroupBox *Gb_generate;
+	TGroupBox *Gb_radix;
+	TPanel *Pn_pageImage;
+	TPanel *Pn_pageDraw;
+	TLabel *La_drawTodo;
+	TPanel *Pn_pageThread;
+	TLabel *La_threadTodo;
 	void __fastcall SpExchangeClick(TObject *Sender);
 	void __fastcall BtnGenClick(TObject *Sender);
 	void __fastcall SbSelectBlockesMouseWheel(TObject *Sender, TShiftState Shift, int WheelDelta,
@@ -42,9 +59,22 @@ __published:	// IDE-managed Components
 	void __fastcall BtnRandomClick(TObject *Sender);
 	void __fastcall Co_selectChange(TObject *Sender);
 	void __fastcall Ti_cpuTimer(TObject *Sender);
+	void __fastcall Lb_navClick(TObject *Sender);
+	void __fastcall Lb_navDrawItem(TWinControl *Control, int Index, TRect &Rect,
+		TOwnerDrawState State);
 	void __fastcall FormMouseWheel(TObject *Sender, TShiftState Shift, int WheelDelta,
           TPoint &MousePos, bool &Handled);
 private:	// User declarations
+	// Left navigation: one content panel per demo page
+	struct DemoPage
+	{
+		TPanel *Panel;
+		String Title;
+		String Description;
+	};
+	std::vector<DemoPage> FPages;
+	void AddPage(TPanel *panel, const String &title, const String &description);
+	void ShowPage(int index);
 	void LoadImageToImage(TImage *image, const String &filename);
 	void IplImage_To_Bitmap(IplImage *pIplImg, Graphics::TBitmap *BMP, bool Flip = false);
 	std::vector<TCheckBox*> CbList; // 專門用來記住所有 CheckBox 的指標
