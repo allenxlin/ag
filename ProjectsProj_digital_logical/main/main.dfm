@@ -813,18 +813,64 @@ object Fo_main: TFo_main
       BevelOuter = bvNone
       TabOrder = 3
       Visible = False
-      object La_drawTodo: TLabel
+      object Pn_drawFrame: TPanel
         Left = 24
         Top = 8
-        Width = 200
-        Height = 15
-        Caption = #65288#38928#30041#65306'Drew2 '#32362#22294#21151#33021#25972#20341#24460#25918#22312#27492#38913#65289
-        Font.Charset = DEFAULT_CHARSET
-        Font.Color = clGrayText
-        Font.Height = -12
-        Font.Name = 'Microsoft JhengHei UI'
-        Font.Style = []
-        ParentFont = False
+        Width = 522
+        Height = 402
+        BevelOuter = bvNone
+        Color = clGray
+        ParentBackground = False
+        TabOrder = 0
+        object Img_draw: TImage
+          Left = 1
+          Top = 1
+          Width = 520
+          Height = 400
+          Cursor = crCross
+          OnMouseDown = Img_drawMouseDown
+          OnMouseLeave = Img_drawMouseLeave
+          OnMouseMove = Img_drawMouseMove
+          OnMouseUp = Img_drawMouseUp
+        end
+      end
+      object Gb_drawTool: TGroupBox
+        Left = 562
+        Top = 8
+        Width = 214
+        Height = 200
+        Caption = ' '#25805#20316' '
+        TabOrder = 1
+        object La_drawPos: TLabel
+          Left = 16
+          Top = 28
+          Width = 60
+          Height = 15
+          Caption = #24231#27161#65306'--'
+        end
+        object La_drawHint: TLabel
+          Left = 16
+          Top = 56
+          Width = 180
+          Height = 60
+          AutoSize = False
+          Caption = #24038#37749#25302#26355#65306#30059#30452#32218#13#10#21491#37749#65306#28165#38500#30059#24067#13#10#31227#21205#65306#39023#31034#21313#23383#28310#26143
+          Font.Charset = DEFAULT_CHARSET
+          Font.Color = clGrayText
+          Font.Height = -12
+          Font.Name = 'Microsoft JhengHei UI'
+          Font.Style = []
+          ParentFont = False
+        end
+        object BtnDrawClear: TButton
+          Left = 16
+          Top = 148
+          Width = 100
+          Height = 30
+          Caption = #28165#38500#30059#24067
+          TabOrder = 0
+          OnClick = BtnDrawClearClick
+        end
       end
     end
     object Pn_pageThread: TPanel

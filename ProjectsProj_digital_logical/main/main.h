@@ -48,7 +48,12 @@ __published:	// IDE-managed Components
 	TGroupBox *Gb_radix;
 	TPanel *Pn_pageImage;
 	TPanel *Pn_pageDraw;
-	TLabel *La_drawTodo;
+	TPanel *Pn_drawFrame;
+	TImage *Img_draw;
+	TGroupBox *Gb_drawTool;
+	TLabel *La_drawPos;
+	TLabel *La_drawHint;
+	TButton *BtnDrawClear;
 	TPanel *Pn_pageThread;
 	TLabel *La_threadTodo;
 	void __fastcall SpExchangeClick(TObject *Sender);
@@ -62,6 +67,13 @@ __published:	// IDE-managed Components
 	void __fastcall Lb_navClick(TObject *Sender);
 	void __fastcall Lb_navDrawItem(TWinControl *Control, int Index, TRect &Rect,
 		TOwnerDrawState State);
+	void __fastcall Img_drawMouseDown(TObject *Sender, TMouseButton Button, TShiftState Shift,
+		int X, int Y);
+	void __fastcall Img_drawMouseMove(TObject *Sender, TShiftState Shift, int X, int Y);
+	void __fastcall Img_drawMouseUp(TObject *Sender, TMouseButton Button, TShiftState Shift,
+		int X, int Y);
+	void __fastcall Img_drawMouseLeave(TObject *Sender);
+	void __fastcall BtnDrawClearClick(TObject *Sender);
 	void __fastcall FormMouseWheel(TObject *Sender, TShiftState Shift, int WheelDelta,
           TPoint &MousePos, bool &Handled);
 private:	// User declarations
@@ -75,12 +87,22 @@ private:	// User declarations
 	std::vector<DemoPage> FPages;
 	void AddPage(TPanel *panel, const String &title, const String &description);
 	void ShowPage(int index);
+	// Draw page (from Drew2): FDrawBuffer keeps the committed lines,
+	// Img_draw shows FDrawBuffer plus the rubber-band line or crosshair
+	Graphics::TBitmap *FDrawBuffer;
+	bool FIsDrawing;
+	TPoint FDrawStart;
+	void InitDrawPage();
+	void ClearDrawCanvas();
+	void RestoreDrawCanvas();
+	void DrawCrosshair(int X, int Y);
 	void LoadImageToImage(TImage *image, const String &filename);
 	void IplImage_To_Bitmap(IplImage *pIplImg, Graphics::TBitmap *BMP, bool Flip = false);
 	std::vector<TCheckBox*> CbList; // 專門用來記住所有 CheckBox 的指標
   void delay(DWORD DT, unsigned short FreeType);
 public:		// User declarations
 	__fastcall TFo_main(TComponent* Owner);
+	__fastcall ~TFo_main();
 	String strBmpFileName;
 	TBitmap *bmp_origin;
 	IplImage *Img_Source_Temp;

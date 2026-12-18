@@ -101,12 +101,140 @@ __fastcall TFo_main::TFo_main(TComponent* Owner) : TForm(Owner)
 	Ti_cpu->Interval = 1000;
 	Ti_cpu->Enabled = true;
 
+	InitDrawPage();
+
 	// 左側導覽：每個展示功能對應內容區的一個 Panel
 	AddPage(Pn_pageLogic, L"邏輯運算", L"動態產生勾選元件，將勾選結果轉為二進位、十六進位與十進位");
 	AddPage(Pn_pageImage, L"影像處理", L"使用 OpenCV 將圖片轉為灰階並二值化（門檻值 128）");
-	AddPage(Pn_pageDraw, L"繪圖", L"滑鼠繪圖與雙緩衝畫布（整併中）");
+	AddPage(Pn_pageDraw, L"繪圖", L"滑鼠拖曳畫直線，以雙緩衝底圖保存線段，即時顯示伸縮線與十字準星");
 	AddPage(Pn_pageThread, L"多執行緒", L"自訂 Worker Thread 與 UI 同步（整併中）");
 	ShowPage(0);
+}
+
+// ---------------------------------------------------------------------------
+__fastcall TFo_main::~TFo_main()
+{
+	delete FDrawBuffer;
+}
+
+// ===========================================================================
+// 繪圖頁（整併自 Drew2）
+// FDrawBuffer 保存已固定的線段；Img_draw 每次先貼回底圖，再疊上伸縮線或十字準星，
+// 因此移動滑鼠時不會留下殘影。
+// ===========================================================================
+void TFo_main::InitDrawPage()
+{
+	FIsDrawing = false;
+	FDrawBuffer = new Graphics::TBitmap();
+	FDrawBuffer->SetSize(Img_draw->Width, Img_draw->Height);
+	Img_draw->Picture->Assign(FDrawBuffer);
+	ClearDrawCanvas();
+}
+
+// ---------------------------------------------------------------------------
+// 底圖填白並同步到畫面
+void TFo_main::ClearDrawCanvas()
+{
+	FDrawBuffer->Canvas->Brush->Color = clWhite;
+	FDrawBuffer->Canvas->FillRect(TRect(0, 0, FDrawBuffer->Width, FDrawBuffer->Height));
+	FIsDrawing = false;
+	RestoreDrawCanvas();
+}
+
+// ---------------------------------------------------------------------------
+// 用底圖覆蓋畫面，擦除上一次的伸縮線或十字準星
+void TFo_main::RestoreDrawCanvas()
+{
+	Img_draw->Canvas->Draw(0, 0, FDrawBuffer);
+}
+
+// ---------------------------------------------------------------------------
+// 滑鼠位置的局部十字準星（只畫在畫面上，不寫入底圖）
+void TFo_main::DrawCrosshair(int X, int Y)
+{
+	TCanvas *canvas = Img_draw->Canvas;
+	canvas->Pen->Mode = pmCopy;
+	canvas->Pen->Color = clRed;
+	canvas->Pen->Width = 1;
+	canvas->MoveTo(X - 20, Y);
+	canvas->LineTo(X + 20, Y);
+	canvas->MoveTo(X, Y - 20);
+	canvas->LineTo(X, Y + 20);
+}
+
+// ---------------------------------------------------------------------------
+void __fastcall TFo_main::Img_drawMouseDown(TObject *Sender, TMouseButton Button,
+		TShiftState Shift, int X, int Y)
+{
+	if (Button == mbLeft)
+	{
+		// 記錄起點 A，並立刻擦掉十字準星
+		FIsDrawing = true;
+		FDrawStart = TPoint(X, Y);
+		RestoreDrawCanvas();
+	}
+	else if (Button == mbRight)
+	{
+		ClearDrawCanvas();
+	}
+}
+
+// ---------------------------------------------------------------------------
+void __fastcall TFo_main::Img_drawMouseMove(TObject *Sender, TShiftState Shift, int X, int Y)
+{
+	La_drawPos->Caption = L"座標：X " + IntToStr(X) + L", Y " + IntToStr(Y);
+
+	RestoreDrawCanvas();
+
+	if (FIsDrawing)
+	{
+		// 拖曳中：從起點 A 到目前位置的伸縮線
+		TCanvas *canvas = Img_draw->Canvas;
+		canvas->Pen->Mode = pmCopy;
+		canvas->Pen->Color = clBlack;
+		canvas->Pen->Width = 2;
+		canvas->MoveTo(FDrawStart.X, FDrawStart.Y);
+		canvas->LineTo(X, Y);
+	}
+	else
+	{
+		DrawCrosshair(X, Y);
+	}
+}
+
+// ---------------------------------------------------------------------------
+void __fastcall TFo_main::Img_drawMouseUp(TObject *Sender, TMouseButton Button,
+		TShiftState Shift, int X, int Y)
+{
+	if (Button != mbLeft || !FIsDrawing)
+		return;
+
+	// 把伸縮線固定到底圖（終點 B），再同步到畫面
+	FDrawBuffer->Canvas->Pen->Mode = pmCopy;
+	FDrawBuffer->Canvas->Pen->Color = clBlack;
+	FDrawBuffer->Canvas->Pen->Width = 2;
+	FDrawBuffer->Canvas->MoveTo(FDrawStart.X, FDrawStart.Y);
+	FDrawBuffer->Canvas->LineTo(X, Y);
+
+	FIsDrawing = false;
+	RestoreDrawCanvas();
+	DrawCrosshair(X, Y);
+}
+
+// ---------------------------------------------------------------------------
+// 滑鼠離開畫布時清掉十字準星，避免殘留
+void __fastcall TFo_main::Img_drawMouseLeave(TObject *Sender)
+{
+	if (FIsDrawing)
+		return;
+	RestoreDrawCanvas();
+	La_drawPos->Caption = L"座標：--";
+}
+
+// ---------------------------------------------------------------------------
+void __fastcall TFo_main::BtnDrawClearClick(TObject *Sender)
+{
+	ClearDrawCanvas();
 }
 
 // ---------------------------------------------------------------------------
