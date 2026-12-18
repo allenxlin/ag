@@ -126,6 +126,8 @@
         <AppEnableHighDPI>true</AppEnableHighDPI>
         <FinalOutputDir>..\exe\</FinalOutputDir>
         <IntermediateOutputDir>.\Intermediate output\Release\</IntermediateOutputDir>
+        <DynamicRTL>false</DynamicRTL>
+        <UsePackages>false</UsePackages>
     </PropertyGroup>
     <ItemGroup>
         <LibFiles Include="..\..\library\opencv2\opencv_core2413.lib" Condition="'$(Platform)'=='Win32'">
