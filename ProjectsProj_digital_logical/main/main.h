@@ -32,6 +32,8 @@ __published:	// IDE-managed Components
 	TLabeledEdit *LaeHex;
 	TLabeledEdit *LaeDecimal;
 	TComboBox *Co_select;
+	TLabel *La_cpu;
+	TTimer *Ti_cpu;
 	void __fastcall SpExchangeClick(TObject *Sender);
 	void __fastcall BtnGenClick(TObject *Sender);
 	void __fastcall SbSelectBlockesMouseWheel(TObject *Sender, TShiftState Shift, int WheelDelta,
@@ -39,6 +41,7 @@ __published:	// IDE-managed Components
 	void __fastcall BtnSendDataClick(TObject *Sender);
 	void __fastcall BtnRandomClick(TObject *Sender);
 	void __fastcall Co_selectChange(TObject *Sender);
+	void __fastcall Ti_cpuTimer(TObject *Sender);
 	void __fastcall FormMouseWheel(TObject *Sender, TShiftState Shift, int WheelDelta,
           TPoint &MousePos, bool &Handled);
 private:	// User declarations

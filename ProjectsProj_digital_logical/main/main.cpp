@@ -28,6 +28,39 @@ void Language_switch(int select_index)
 }
 
 // ---------------------------------------------------------------------------
+// 取得整體 CPU 使用率（%），取自 test logical offset
+// 以 GetSystemTimes 計算兩次呼叫之間的差值；第一次呼叫只建立基準。失敗回傳 -1
+static double GetCPUUsage()
+{
+	static ULARGE_INTEGER pre_idleTime = {0}, pre_kernelTime = {0}, pre_userTime = {0};
+	FILETIME idleTime, kernelTime, userTime;
+
+	if (!GetSystemTimes(&idleTime, &kernelTime, &userTime))
+		return -1.0;
+
+	ULARGE_INTEGER idle, kernel, user;
+	idle.LowPart = idleTime.dwLowDateTime;
+	idle.HighPart = idleTime.dwHighDateTime;
+	kernel.LowPart = kernelTime.dwLowDateTime;
+	kernel.HighPart = kernelTime.dwHighDateTime;
+	user.LowPart = userTime.dwLowDateTime;
+	user.HighPart = userTime.dwHighDateTime;
+
+	unsigned __int64 diff_idle = idle.QuadPart - pre_idleTime.QuadPart;
+	unsigned __int64 diff_kernel = kernel.QuadPart - pre_kernelTime.QuadPart;
+	unsigned __int64 diff_user = user.QuadPart - pre_userTime.QuadPart;
+	unsigned __int64 total = diff_kernel + diff_user; // kernel 時間已包含 idle
+
+	pre_idleTime = idle;
+	pre_kernelTime = kernel;
+	pre_userTime = user;
+
+	if (total == 0)
+		return 0.0;
+	return (double)(total - diff_idle) / total * 100.0;
+}
+
+// ---------------------------------------------------------------------------
 __fastcall TFo_main::TFo_main(TComponent* Owner) : TForm(Owner)
 {
 	bmp_origin = new TBitmap;
@@ -43,6 +76,11 @@ __fastcall TFo_main::TFo_main(TComponent* Owner) : TForm(Owner)
 	else
 		ShowMessage(L"找不到圖片：" + strBmpFileName);
 	FpBoxPanel->Width = SbSelectBlockes->ClientWidth - 5;
+
+	// CPU 使用率：先取樣一次當基準，之後每秒更新
+	GetCPUUsage();
+	Ti_cpu->Interval = 1000;
+	Ti_cpu->Enabled = true;
 }
 
 // ---------------------------------------------------------------------------
@@ -375,5 +413,17 @@ void __fastcall TFo_main::FormMouseWheel(TObject *Sender, TShiftState Shift, int
 		// 這樣可以防止 Form 自己或是其他元件也跟著被滾動
 		Handled = true;
 	}
+}
+// ---------------------------------------------------------------------------
+
+// ---------------------------------------------------------------------------
+// 每秒更新 CPU 使用率顯示
+void __fastcall TFo_main::Ti_cpuTimer(TObject *Sender)
+{
+	double usage = GetCPUUsage();
+	if (usage >= 0)
+		La_cpu->Caption = L"CPU: " + FloatToStrF(usage, ffFixed, 7, 1) + L" %";
+	else
+		La_cpu->Caption = L"CPU: --";
 }
 // ---------------------------------------------------------------------------

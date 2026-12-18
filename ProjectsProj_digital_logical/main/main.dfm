@@ -644,4 +644,17 @@ object Fo_main: TFo_main
       #33521#25991
       #31777#20013)
   end
+  object La_cpu: TLabel
+    Left = 616
+    Top = 352
+    Width = 121
+    Height = 13
+    AutoSize = False
+    Caption = 'CPU: --'
+  end
+  object Ti_cpu: TTimer
+    OnTimer = Ti_cpuTimer
+    Left = 720
+    Top = 296
+  end
 end
