@@ -146,6 +146,10 @@
             <DependentOn>..\main\main.h</DependentOn>
             <BuildOrder>2</BuildOrder>
         </CppCompile>
+        <CppCompile Include="..\main\WorkerThread.cpp">
+            <DependentOn>..\main\WorkerThread.h</DependentOn>
+            <BuildOrder>6</BuildOrder>
+        </CppCompile>
         <CppCompile Include="Proj_digital_logical.cpp">
             <BuildOrder>0</BuildOrder>
         </CppCompile>

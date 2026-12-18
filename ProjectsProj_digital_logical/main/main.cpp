@@ -102,18 +102,22 @@ __fastcall TFo_main::TFo_main(TComponent* Owner) : TForm(Owner)
 	Ti_cpu->Enabled = true;
 
 	InitDrawPage();
+	InitThreadPage();
 
 	// 左側導覽：每個展示功能對應內容區的一個 Panel
 	AddPage(Pn_pageLogic, L"邏輯運算", L"動態產生勾選元件，將勾選結果轉為二進位、十六進位與十進位");
 	AddPage(Pn_pageImage, L"影像處理", L"使用 OpenCV 將圖片轉為灰階並二值化（門檻值 128）");
 	AddPage(Pn_pageDraw, L"繪圖", L"滑鼠拖曳畫直線，以雙緩衝底圖保存線段，即時顯示伸縮線與十字準星");
-	AddPage(Pn_pageThread, L"多執行緒", L"自訂 Worker Thread 與 UI 同步（整併中）");
+	AddPage(Pn_pageThread, L"多執行緒", L"兩條背景執行緒各自依間隔累加，UI 即時顯示狀態與計數，並記錄執行緒事件");
 	ShowPage(0);
 }
 
 // ---------------------------------------------------------------------------
 __fastcall TFo_main::~TFo_main()
 {
+	// 關閉前先停止並釋放背景執行緒，避免執行緒還在存取已釋放的畫面
+	FreeWorker(0);
+	FreeWorker(1);
 	delete FDrawBuffer;
 }
 
@@ -235,6 +239,211 @@ void __fastcall TFo_main::Img_drawMouseLeave(TObject *Sender)
 void __fastcall TFo_main::BtnDrawClearClick(TObject *Sender)
 {
 	ClearDrawCanvas();
+}
+
+// ===========================================================================
+// 多執行緒頁（整併自 TheadTest）
+// 每條 TDemoWorker 在背景依自己的間隔累加計數：
+// - 狀態變更以 Synchronize 通知（背景執行緒等 UI 處理完才繼續）
+// - 計數更新以 Queue 通知（背景執行緒不等待）
+// UI 隨時可以手動累加或停止，畫面不會被背景工作卡住。
+// ===========================================================================
+void TFo_main::InitThreadPage()
+{
+	Randomize();
+
+	FSlots[0].Name = L"Thread A";
+	FSlots[0].InitDelay = 1000;
+	FSlots[0].Interval = 300;
+	FSlots[0].State = La_thAState;
+	FSlots[0].Count = La_thACount;
+	FSlots[0].Info = La_thAInfo;
+	FSlots[0].Start = BtnThAStart;
+	FSlots[0].Stop = BtnThAStop;
+	FSlots[0].Inc = BtnThAInc;
+
+	FSlots[1].Name = L"Thread B";
+	FSlots[1].InitDelay = 3000;
+	FSlots[1].Interval = 1000;
+	FSlots[1].State = La_thBState;
+	FSlots[1].Count = La_thBCount;
+	FSlots[1].Info = La_thBInfo;
+	FSlots[1].Start = BtnThBStart;
+	FSlots[1].Stop = BtnThBStop;
+	FSlots[1].Inc = BtnThBInc;
+
+	for (int i = 0; i < 2; i++)
+	{
+		FSlots[i].Worker = NULL;
+		FSlots[i].Start->Tag = i;
+		FSlots[i].Stop->Tag = i;
+		FSlots[i].Inc->Tag = i;
+		UpdateThreadSlot(i);
+	}
+
+	ThreadLog(L"UI 執行緒 ID " + IntToStr((int)GetCurrentThreadId()) + L"，按「啟動」建立背景執行緒");
+}
+
+// ---------------------------------------------------------------------------
+void TFo_main::StartWorker(int slot)
+{
+	ThreadSlot &s = FSlots[slot];
+	if (s.Worker)
+	{
+		if (s.Worker->GetState() != wsStopped)
+			return; // 仍在執行中，不重複建立
+		FreeWorker(slot); // 已停止：先回收舊執行緒再重建
+	}
+
+	int step = Random(10) + 1;
+	s.Worker = new TDemoWorker(slot, s.InitDelay, s.Interval, step);
+	s.Worker->OnStateChange = WorkerStateChange;
+	s.Worker->OnProgress = WorkerProgress;
+	s.Worker->Start();
+
+	ThreadLog(s.Name + L" 建立並啟動（初始延遲 " + IntToStr(s.InitDelay) + L" ms，步階 +" +
+		IntToStr(step) + L"）");
+	UpdateThreadSlot(slot);
+}
+
+// ---------------------------------------------------------------------------
+// 要求停止 → 等待結束 → 移除尚未處理的 Queue 通知 → 釋放
+void TFo_main::FreeWorker(int slot)
+{
+	TDemoWorker *w = FSlots[slot].Worker;
+	if (!w)
+		return;
+
+	w->Terminate();
+	w->WaitFor(); // 在 UI 執行緒等待時仍會處理 Synchronize，不會互相卡住
+	TThread::RemoveQueuedEvents(w);
+	delete w;
+	FSlots[slot].Worker = NULL;
+}
+
+// ---------------------------------------------------------------------------
+void TFo_main::UpdateThreadSlot(int slot)
+{
+	ThreadSlot &s = FSlots[slot];
+	TDemoWorker *w = s.Worker;
+	TWorkerState state = w ? w->GetState() : wsStopped;
+
+	String stateText;
+	TColor stateColor;
+	if (!w)
+	{
+		stateText = L"未啟動";
+		stateColor = clGrayText;
+	}
+	else if (state == wsStarting)
+	{
+		stateText = L"建立中（初始延遲）";
+		stateColor = (TColor)RGB(186, 117, 23);
+	}
+	else if (state == wsRunning)
+	{
+		stateText = L"執行中";
+		stateColor = (TColor)RGB(59, 109, 17);
+	}
+	else
+	{
+		stateText = L"已停止";
+		stateColor = clGrayText;
+	}
+	s.State->Caption = L"狀態：" + stateText;
+	s.State->Font->Color = stateColor;
+
+	s.Count->Caption = w ? IntToStr(w->GetCounter()) : String(L"0");
+	if (w)
+		s.Info->Caption = L"間隔 " + IntToStr(w->GetInterval()) + L" ms，步階 +" + IntToStr(w->GetStep());
+	else
+		s.Info->Caption = L"間隔 " + IntToStr(s.Interval) + L" ms，步階啟動時隨機（1～10）";
+
+	s.Start->Enabled = (!w || state == wsStopped);
+	s.Stop->Enabled = (w && state != wsStopped);
+	s.Inc->Enabled = (w && state == wsRunning);
+}
+
+// ---------------------------------------------------------------------------
+void TFo_main::ThreadLog(const String &text)
+{
+	Me_threadLog->Lines->Add(FormatDateTime(L"hh:nn:ss.zzz", Now()) + L"  " + text);
+	while (Me_threadLog->Lines->Count > 500)
+		Me_threadLog->Lines->Delete(0);
+}
+
+// ---------------------------------------------------------------------------
+// Synchronize：在 UI 執行緒執行，背景執行緒等待中，狀態不會在此期間改變
+void __fastcall TFo_main::WorkerStateChange(TObject *Sender)
+{
+	TDemoWorker *w = static_cast<TDemoWorker*>(Sender);
+	int slot = w->GetSlot();
+	const String &name = FSlots[slot].Name;
+
+	switch (w->GetState())
+	{
+	case wsStarting:
+		ThreadLog(name + L" 開始執行（背景執行緒 ID " + IntToStr((int)w->ThreadID) + L"），初始化中…");
+		break;
+	case wsRunning:
+		ThreadLog(name + L" 就緒，每 " + IntToStr(w->GetInterval()) + L" ms 自動累加 +" +
+			IntToStr(w->GetStep()));
+		break;
+	case wsStopped:
+		ThreadLog(name + L" 已停止，最終計數 " + IntToStr(w->GetCounter()));
+		break;
+	}
+	UpdateThreadSlot(slot);
+}
+
+// ---------------------------------------------------------------------------
+// Queue：背景執行緒不等待，UI 有空時才更新計數
+void __fastcall TFo_main::WorkerProgress(TObject *Sender)
+{
+	TDemoWorker *w = static_cast<TDemoWorker*>(Sender);
+	FSlots[w->GetSlot()].Count->Caption = IntToStr(w->GetCounter());
+}
+
+// ---------------------------------------------------------------------------
+void __fastcall TFo_main::BtnThreadStartClick(TObject *Sender)
+{
+	StartWorker(static_cast<TComponent*>(Sender)->Tag);
+}
+
+// ---------------------------------------------------------------------------
+// 只送出停止要求，不在 UI 執行緒等待；執行緒結束時會以 Synchronize 回報
+void __fastcall TFo_main::BtnThreadStopClick(TObject *Sender)
+{
+	int slot = static_cast<TComponent*>(Sender)->Tag;
+	ThreadSlot &s = FSlots[slot];
+	if (!s.Worker || s.Worker->GetState() == wsStopped)
+		return;
+
+	s.Worker->Terminate();
+	s.State->Caption = L"狀態：停止中…";
+	s.Stop->Enabled = false;
+	s.Inc->Enabled = false;
+	ThreadLog(s.Name + L" 收到停止要求");
+}
+
+// ---------------------------------------------------------------------------
+// 在 UI 執行緒手動累加，與背景累加共用同一個 Interlocked 計數
+void __fastcall TFo_main::BtnThreadIncClick(TObject *Sender)
+{
+	int slot = static_cast<TComponent*>(Sender)->Tag;
+	ThreadSlot &s = FSlots[slot];
+	if (!s.Worker || s.Worker->GetState() != wsRunning)
+		return;
+
+	int value = s.Worker->AddStep();
+	s.Count->Caption = IntToStr(value);
+	ThreadLog(s.Name + L" 手動 +" + IntToStr(s.Worker->GetStep()) + L" → " + IntToStr(value));
+}
+
+// ---------------------------------------------------------------------------
+void __fastcall TFo_main::BtnThreadLogClearClick(TObject *Sender)
+{
+	Me_threadLog->Clear();
 }
 
 // ---------------------------------------------------------------------------

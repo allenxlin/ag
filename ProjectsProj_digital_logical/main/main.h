@@ -16,6 +16,7 @@
 #include <Set>
 #include <vector>
 #include <math.h>
+#include "WorkerThread.h"
 //---------------------------------------------------------------------------
 class TFo_main : public TForm
 {
@@ -55,7 +56,23 @@ __published:	// IDE-managed Components
 	TLabel *La_drawHint;
 	TButton *BtnDrawClear;
 	TPanel *Pn_pageThread;
-	TLabel *La_threadTodo;
+	TGroupBox *Gb_threadA;
+	TLabel *La_thAState;
+	TLabel *La_thACount;
+	TLabel *La_thAInfo;
+	TButton *BtnThAStart;
+	TButton *BtnThAStop;
+	TButton *BtnThAInc;
+	TGroupBox *Gb_threadB;
+	TLabel *La_thBState;
+	TLabel *La_thBCount;
+	TLabel *La_thBInfo;
+	TButton *BtnThBStart;
+	TButton *BtnThBStop;
+	TButton *BtnThBInc;
+	TGroupBox *Gb_threadLog;
+	TMemo *Me_threadLog;
+	TButton *BtnThreadLogClear;
 	void __fastcall SpExchangeClick(TObject *Sender);
 	void __fastcall BtnGenClick(TObject *Sender);
 	void __fastcall SbSelectBlockesMouseWheel(TObject *Sender, TShiftState Shift, int WheelDelta,
@@ -74,6 +91,10 @@ __published:	// IDE-managed Components
 		int X, int Y);
 	void __fastcall Img_drawMouseLeave(TObject *Sender);
 	void __fastcall BtnDrawClearClick(TObject *Sender);
+	void __fastcall BtnThreadStartClick(TObject *Sender);
+	void __fastcall BtnThreadStopClick(TObject *Sender);
+	void __fastcall BtnThreadIncClick(TObject *Sender);
+	void __fastcall BtnThreadLogClearClick(TObject *Sender);
 	void __fastcall FormMouseWheel(TObject *Sender, TShiftState Shift, int WheelDelta,
           TPoint &MousePos, bool &Handled);
 private:	// User declarations
@@ -96,6 +117,29 @@ private:	// User declarations
 	void ClearDrawCanvas();
 	void RestoreDrawCanvas();
 	void DrawCrosshair(int X, int Y);
+	// Thread page (from TheadTest): two background workers shown live.
+	// Button Tag = slot index (0 = A, 1 = B)
+	struct ThreadSlot
+	{
+		TDemoWorker *Worker;
+		String Name;
+		int InitDelay;
+		int Interval;
+		TLabel *State;
+		TLabel *Count;
+		TLabel *Info;
+		TButton *Start;
+		TButton *Stop;
+		TButton *Inc;
+	};
+	ThreadSlot FSlots[2];
+	void InitThreadPage();
+	void StartWorker(int slot);
+	void FreeWorker(int slot);
+	void UpdateThreadSlot(int slot);
+	void ThreadLog(const String &text);
+	void __fastcall WorkerStateChange(TObject *Sender);
+	void __fastcall WorkerProgress(TObject *Sender);
 	void LoadImageToImage(TImage *image, const String &filename);
 	void IplImage_To_Bitmap(IplImage *pIplImg, Graphics::TBitmap *BMP, bool Flip = false);
 	std::vector<TCheckBox*> CbList; // 專門用來記住所有 CheckBox 的指標

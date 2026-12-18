@@ -882,18 +882,167 @@ object Fo_main: TFo_main
       BevelOuter = bvNone
       TabOrder = 4
       Visible = False
-      object La_threadTodo: TLabel
+      object Gb_threadA: TGroupBox
         Left = 24
         Top = 8
-        Width = 200
-        Height = 15
-        Caption = #65288#38928#30041#65306'TheadTest '#22810#22519#34892#32210#21151#33021#25972#20341#24460#25918#22312#27492#38913#65289
-        Font.Charset = DEFAULT_CHARSET
-        Font.Color = clGrayText
-        Font.Height = -12
-        Font.Name = 'Microsoft JhengHei UI'
-        Font.Style = []
-        ParentFont = False
+        Width = 368
+        Height = 176
+        Caption = ' Thread A '
+        TabOrder = 0
+        object La_thAState: TLabel
+          Left = 16
+          Top = 28
+          Width = 200
+          Height = 15
+          Caption = #29376#24907#65306#26410#21855#21205
+        end
+        object La_thACount: TLabel
+          Left = 16
+          Top = 50
+          Width = 14
+          Height = 37
+          Caption = '0'
+          Font.Charset = DEFAULT_CHARSET
+          Font.Color = 12866584
+          Font.Height = -28
+          Font.Name = 'Microsoft JhengHei UI'
+          Font.Style = [fsBold]
+          ParentFont = False
+        end
+        object La_thAInfo: TLabel
+          Left = 16
+          Top = 96
+          Width = 200
+          Height = 15
+          Caption = '--'
+          Font.Charset = DEFAULT_CHARSET
+          Font.Color = clGrayText
+          Font.Height = -12
+          Font.Name = 'Microsoft JhengHei UI'
+          Font.Style = []
+          ParentFont = False
+        end
+        object BtnThAStart: TButton
+          Left = 16
+          Top = 128
+          Width = 100
+          Height = 30
+          Caption = #21855#21205
+          TabOrder = 0
+          OnClick = BtnThreadStartClick
+        end
+        object BtnThAStop: TButton
+          Left = 124
+          Top = 128
+          Width = 100
+          Height = 30
+          Caption = #20572#27490
+          TabOrder = 1
+          OnClick = BtnThreadStopClick
+        end
+        object BtnThAInc: TButton
+          Left = 232
+          Top = 128
+          Width = 120
+          Height = 30
+          Caption = #25163#21205' +'#27493#38542
+          TabOrder = 2
+          OnClick = BtnThreadIncClick
+        end
+      end
+      object Gb_threadB: TGroupBox
+        Left = 408
+        Top = 8
+        Width = 368
+        Height = 176
+        Caption = ' Thread B '
+        TabOrder = 1
+        object La_thBState: TLabel
+          Left = 16
+          Top = 28
+          Width = 200
+          Height = 15
+          Caption = #29376#24907#65306#26410#21855#21205
+        end
+        object La_thBCount: TLabel
+          Left = 16
+          Top = 50
+          Width = 14
+          Height = 37
+          Caption = '0'
+          Font.Charset = DEFAULT_CHARSET
+          Font.Color = 12866584
+          Font.Height = -28
+          Font.Name = 'Microsoft JhengHei UI'
+          Font.Style = [fsBold]
+          ParentFont = False
+        end
+        object La_thBInfo: TLabel
+          Left = 16
+          Top = 96
+          Width = 200
+          Height = 15
+          Caption = '--'
+          Font.Charset = DEFAULT_CHARSET
+          Font.Color = clGrayText
+          Font.Height = -12
+          Font.Name = 'Microsoft JhengHei UI'
+          Font.Style = []
+          ParentFont = False
+        end
+        object BtnThBStart: TButton
+          Left = 16
+          Top = 128
+          Width = 100
+          Height = 30
+          Caption = #21855#21205
+          TabOrder = 0
+          OnClick = BtnThreadStartClick
+        end
+        object BtnThBStop: TButton
+          Left = 124
+          Top = 128
+          Width = 100
+          Height = 30
+          Caption = #20572#27490
+          TabOrder = 1
+          OnClick = BtnThreadStopClick
+        end
+        object BtnThBInc: TButton
+          Left = 232
+          Top = 128
+          Width = 120
+          Height = 30
+          Caption = #25163#21205' +'#27493#38542
+          TabOrder = 2
+          OnClick = BtnThreadIncClick
+        end
+      end
+      object Gb_threadLog: TGroupBox
+        Left = 24
+        Top = 196
+        Width = 752
+        Height = 296
+        Caption = ' '#20107#20214#32000#37636' '
+        TabOrder = 2
+        object Me_threadLog: TMemo
+          Left = 16
+          Top = 24
+          Width = 720
+          Height = 220
+          ReadOnly = True
+          ScrollBars = ssVertical
+          TabOrder = 0
+        end
+        object BtnThreadLogClear: TButton
+          Left = 16
+          Top = 252
+          Width = 100
+          Height = 30
+          Caption = #28165#38500#32000#37636
+          TabOrder = 1
+          OnClick = BtnThreadLogClearClick
+        end
       end
     end
   end
